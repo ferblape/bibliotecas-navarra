@@ -37,6 +37,16 @@ class Opac::ResultsPageTest < ActiveSupport::TestCase
     assert_empty results.records
   end
 
+  test "reads a search with a single result, which the OPAC shows as the record itself" do
+    results = Opac::ResultsPage.new(opac_fixture("results_single")).results
+
+    assert_equal 1, results.total
+    assert_equal [ "661280" ], results.records.map(&:id)
+    assert_equal "El Diario Mágico de Anna Kadabra", results.records.first.title
+    assert_equal "Barcelona : Destino, 2021.", results.records.first.publication
+    assert_equal "Monografías", results.records.first.material
+  end
+
   test "rejects a page that is not a search result" do
     assert_raises(Opac::UnexpectedPage) { Opac::ResultsPage.new(opac_fixture("home")).results }
   end
