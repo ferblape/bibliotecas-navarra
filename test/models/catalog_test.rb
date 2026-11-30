@@ -10,6 +10,20 @@ class CatalogTest < ActiveSupport::TestCase
     end
   end
 
+  test "raises UnreadablePage and logs it when the OPAC answers a page it cannot read" do
+    log = StringIO.new
+    logger, Rails.logger = Rails.logger, ActiveSupport::Logger.new(log)
+
+    error = assert_raises(Catalog::UnreadablePage) do
+      Catalog.send(:cached, [ "search", "Patria" ], expires_in: 1.minute) { raise Opac::UnexpectedPage, "Not a search result" }
+    end
+
+    assert_kind_of Catalog::Unavailable, error
+    assert_match %(Unreadable OPAC page for ["search", "Patria"]: Not a search result), log.string
+  ensure
+    Rails.logger = logger
+  end
+
   class LiveTest < ActiveSupport::TestCase
     setup do
       skip "Set OPAC_LIVE=1 to run tests against the real OPAC" unless ENV["OPAC_LIVE"]
