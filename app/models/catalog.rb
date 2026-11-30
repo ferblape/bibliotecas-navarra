@@ -4,9 +4,12 @@ require "net/http"
 # Answers are cached for a while to keep the load on the OPAC low.
 module Catalog
   class Unavailable < StandardError; end
+  # The OPAC answered with a page this service cannot read: the OPAC is struggling or
+  # shows something the parsers do not know yet.
+  class UnreadablePage < Unavailable; end
 
   OPAC_ERRORS = [
-    Opac::Session::Refused, Opac::UnexpectedPage,
+    Opac::Session::Refused,
     Net::HTTPExceptions, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError
   ].freeze
   ALL_LIBRARIES = "/"
@@ -43,6 +46,9 @@ module Catalog
   private
     def cached(key, expires_in:, &)
       Rails.cache.fetch([ "catalog", *key ], expires_in:, &)
+    rescue Opac::UnexpectedPage => error
+      Rails.logger.error "Unreadable OPAC page for #{key.inspect}: #{error.message}"
+      raise UnreadablePage, error.message
     rescue *OPAC_ERRORS => error
       raise Unavailable, error.message
     end
